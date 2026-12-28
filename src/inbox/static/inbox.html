@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Atendimento NAUS</title>
+  <link rel="stylesheet" href="/inbox/inbox.css">
+  <script src="/inbox/inbox.js" defer></script>
+</head>
+<body>
+  <form id="login">
+    <h1>Atendimento NAUS</h1>
+    <label for="token">Token de administração</label>
+    <input id="token" type="password" autocomplete="off" required>
+    <button>Entrar</button>
+    <p id="login-error" role="alert"></p>
+  </form>
+  <main id="app" hidden>
+    <section id="side" aria-label="Conversas">
+      <header>
+        <select id="filter" aria-label="Filtrar conversas">
+          <option value="">Todas</option>
+          <option value="WAITING_HUMAN">À espera da equipa</option>
+          <option value="HUMAN">Com a equipa</option>
+          <option value="AI">Automáticas</option>
+        </select>
+        <button id="logout" type="button">Sair</button>
+      </header>
+      <ul id="list"></ul>
+    </section>
+    <section id="chat" aria-label="Conversa" hidden>
+      <header>
+        <button id="back" type="button">Voltar</button>
+        <div><strong id="name"></strong><span id="state"></span></div>
+        <button id="mode" type="button"></button>
+      </header>
+      <ol id="messages"></ol>
+      <form id="reply">
+        <textarea id="text" rows="2" maxlength="4096" required aria-label="Resposta"></textarea>
+        <button id="send">Enviar</button>
+      </form>
+    </section>
+    <p id="notice" role="alert"></p>
+  </main>
+</body>
+</html>

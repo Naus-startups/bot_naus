@@ -1,0 +1,182 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Channel {
+  WHATSAPP
+  INSTAGRAM
+  MESSENGER
+}
+
+enum ConversationMode {
+  /// A IA responde.
+  AI
+  /// Foi pedido um humano; a IA está em pausa e ninguém assumiu ainda.
+  WAITING_HUMAN
+  /// Um humano assumiu a conversa.
+  HUMAN
+}
+
+enum Direction {
+  INBOUND
+  OUTBOUND
+}
+
+enum Author {
+  CUSTOMER
+  AI
+  HUMAN
+}
+
+enum MessageStatus {
+  RECEIVED
+  PENDING
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  /// Não se sabe se chegou a sair. Não é reenviada, para não duplicar.
+  UNKNOWN
+  /// Resposta da IA travada porque um humano assumiu a conversa.
+  CANCELLED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  WON
+  LOST
+}
+
+model ChannelSetting {
+  channel   Channel  @id
+  enabled   Boolean
+  autoReply Boolean
+  updatedAt DateTime @updatedAt
+
+  @@map("channel_settings")
+}
+
+/// Pessoa. Pode ter várias identidades (uma ou mais por canal).
+model Contact {
+  id         String            @id @default(uuid())
+  name       String?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  identities ContactIdentity[]
+  leads      Lead[]
+
+  @@map("contacts")
+}
+
+model ContactIdentity {
+  id           String        @id @default(uuid())
+  contactId    String
+  contact      Contact       @relation(fields: [contactId], references: [id])
+  channel      Channel
+  /// ID dado pela plataforma: BSUID no WhatsApp, IGSID no Instagram, PSID no Messenger.
+  userId       String?
+  /// Só WhatsApp. Pode faltar quando o cliente usa um nome de utilizador.
+  phone        String?
+  username     String?
+  createdAt    DateTime      @default(now())
+  conversation Conversation?
+
+  @@unique([channel, userId])
+  @@unique([channel, phone])
+  @@index([contactId])
+  @@map("contact_identities")
+}
+
+model Conversation {
+  id            String           @id @default(uuid())
+  identityId    String           @unique
+  identity      ContactIdentity  @relation(fields: [identityId], references: [id])
+  mode          ConversationMode @default(AI)
+  handoffReason String?
+  lastInboundAt DateTime?
+  lastMessageAt DateTime         @default(now())
+  createdAt     DateTime         @default(now())
+  messages      Message[]
+  lead          Lead?
+
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+model Message {
+  id             String        @id @default(uuid())
+  /// Ordem de chegada ao sistema.
+  seq            Int           @unique @default(autoincrement())
+  conversationId String
+  conversation   Conversation  @relation(fields: [conversationId], references: [id])
+  channel        Channel
+  /// ID da mensagem na plataforma.
+  externalId     String?
+  direction      Direction
+  author         Author
+  type           String
+  text           String?
+  status         MessageStatus
+  error          String?
+  /// Quem gerou a resposta automática: "ai" ou "programmed".
+  source         String?
+  /// Mensagem do cliente a que a IA responde. Único: no máximo uma resposta por mensagem.
+  replyToId      String?       @unique
+  /// Chave de idempotência dada pelo painel.
+  clientId       String?       @unique
+  sentAt         DateTime
+  createdAt      DateTime      @default(now())
+
+  @@unique([channel, externalId])
+  @@index([conversationId, seq])
+  @@map("messages")
+}
+
+enum AiCallOutcome {
+  STARTED
+  OK
+  RATE_LIMITED
+  UNAVAILABLE
+  REJECTED
+  INVALID_OUTPUT
+}
+
+/// Consumo da IA. Nunca guarda conteúdo.
+model AiCall {
+  id             String        @id @default(uuid())
+  conversationId String
+  provider       String
+  model          String
+  outcome        AiCallOutcome
+  inputTokens    Int           @default(0)
+  outputTokens   Int           @default(0)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("ai_calls")
+}
+
+model Lead {
+  id             String       @id @default(uuid())
+  contactId      String
+  contact        Contact      @relation(fields: [contactId], references: [id])
+  conversationId String       @unique
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  interest       String
+  summary        String
+  status         LeadStatus   @default(NEW)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([contactId])
+  @@map("leads")
+}
